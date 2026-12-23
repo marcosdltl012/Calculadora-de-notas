@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Notas del Cuatrimestre</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos suaves para inputs numéricos */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased pb-24">
+
+    <!-- Cabecera fija superior -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">Mis Notas</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Calcula tu media y lo que necesitas en el final</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openResetModal()" title="Restaurar asignaturas iniciales" class="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+                <button id="header-add-btn" onclick="handleHeaderAdd()" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Añadir</span>
+                </button>
+            </div>
+        </div>
+        <!-- Selector de pestañas -->
+        <div class="max-w-4xl mx-auto px-4 pb-2.5 flex gap-2">
+            <button id="tab-btn-grades" onclick="switchTab('grades')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm">
+                <i data-lucide="calculator" class="w-4 h-4"></i>
+                <span>Notas</span>
+            </button>
+            <button id="tab-btn-deadlines" onclick="switchTab('deadlines')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200/70">
+                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                <span>Entregas</span>
+                <span id="deadlines-urgent-badge" class="hidden ml-0.5 text-[10px] font-bold bg-rose-500 text-white px-1.5 py-0.5 rounded-full leading-none">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
+        
+        <!-- VISTA: NOTAS -->
+        <div id="view-grades" class="space-y-5">
+            <!-- Resumen global -->
+            <section id="summary-bar" class="grid grid-cols-3 gap-2.5 sm:gap-4">
+                <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm text-center">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wider">Media Global</p>
+                    <p id="global-avg" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">-</p>
+                </div>
+                <div class="bg-emerald-50 rounded-2xl p-3.5 sm:p-4 border border-emerald-200/80 shadow-sm text-center">
+                    <p class="text-[11px] sm:text-xs font-medium text-emerald-700 uppercase tracking-wider">Aprobadas</p>
+                    <p id="global-passed" class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-0.5">0</p>
+                </div>
+                <div class="bg-rose-50 rounded-2xl p-3.5 sm:p-4 border border-rose-200/80 shadow-sm text-center">
+                    <p class="text-[11px] sm:text-xs font-medium text-rose-700 uppercase tracking-wider">Suspensas</p>
+                    <p id="global-failed" class="text-xl sm:text-2xl font-extrabold text-rose-700 mt-0.5">0</p>
+                </div>
+            </section>
+
+            <!-- Aviso informativo -->
+            <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3.5 flex items-start gap-3 text-xs sm:text-sm text-indigo-900">
+                <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                <p>Las notas se <strong>guardan automáticamente</strong> en este dispositivo. Deja en blanco lo que aún no hayas hecho para calcular qué necesitas en el examen final.</p>
+            </div>
+
+            <!-- Lista de asignaturas -->
+            <section id="subjects-container" class="space-y-4">
+                <!-- Se rellena dinámicamente con JavaScript -->
+            </section>
+        </div>
+
+        <!-- VISTA: ENTREGAS -->
+        <div id="view-deadlines" class="hidden space-y-5">
+            <!-- Aviso informativo entregas -->
+            <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3.5 flex items-start gap-3 text-xs sm:text-sm text-indigo-900">
+                <i data-lucide="clock" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                <p>Ordenadas de la más cercana a la más lejana. En <strong>rojo</strong> las que vencen en menos de 3 días, y en <strong>gris</strong> al final las ya pasadas.</p>
+            </div>
+
+            <!-- Lista de entregas -->
+            <section id="deadlines-container" class="space-y-3">
+                <!-- Se rellena dinámicamente con JavaScript -->
+            </section>
+        </div>
+
+    </main>
+
+    <!-- Toast de notificación -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Guardado</span>
+    </div>
+
+    <!-- Modal: Añadir / Editar Asignatura -->
+    <div id="subject-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 id="modal-title" class="text-lg font-bold text-slate-900">Nueva Asignatura</h2>
+                <button onclick="closeSubjectModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto space-y-4 flex-1">
+                <input type="hidden" id="edit-subject-id">
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nombre de la asignatura</label>
+                    <input type="text" id="subject-name-input" placeholder="Ej. Dibujo Técnico" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nota mínima del examen final (opcional, 0-10)</label>
+                    <input type="number" id="subject-min-exam-input" step="0.1" min="0" max="10" placeholder="Ej. 4 o 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                </div>
+
+                <div class="pt-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Partes y porcentajes</label>
+                        <span id="modal-weight-total" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Total: 0%</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mb-3">Marca con la estrella (Final) la parte que quieres usar para calcular la nota necesaria.</p>
+                    
+                    <div id="modal-parts-list" class="space-y-2">
+                        <!-- Filas de partes dinámicas -->
+                    </div>
+
+                    <button type="button" onclick="addModalPartRow()" class="mt-3 w-full py-2.5 border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-600 hover:text-indigo-700 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Añadir parte
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeSubjectModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70 transition-colors">Cancelar</button>
+                <button type="button" onclick="saveSubjectFromModal()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Añadir / Editar Entrega -->
+    <div id="deadline-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 id="deadline-modal-title" class="text-lg font-bold text-slate-900">Nueva Entrega</h2>
+                <button onclick="closeDeadlineModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 space-y-4">
+                <input type="hidden" id="edit-deadline-id">
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nombre de la entrega</label>
+                    <input type="text" id="deadline-name-input" placeholder="Ej. Trabajo de la Edad Media" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Asignatura</label>
+                    <select id="deadline-subject-input" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                        <!-- Se rellena dinámicamente con las asignaturas -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Fecha de entrega</label>
+                    <input type="date" id="deadline-date-input" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                </div>
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeDeadlineModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70 transition-colors">Cancelar</button>
+                <button type="button" onclick="saveDeadlineFromModal()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Confirmar eliminación o reseteo -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4 fade-in">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-2xl bg-rose-100 text-rose-600">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">¿Estás seguro?</h3>
+            </div>
+            <p id="confirm-desc" class="text-sm text-slate-600">Esta acción no se puede deshacer.</p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button id="confirm-action-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'mis_notas_cuatrimestre_v1';
+        const DEADLINES_STORAGE_KEY = 'mis_entregas_cuatrimestre_v1';
+        // Asignaturas iniciales según los datos del usuario
+        const DEFAULT_SUBJECTS = [
+            {
+                id: 'mat',
+                name: 'Matemáticas',
+                minExam: '',
+                parts: [
+                    { id: 'mat_1', name: 'Examen final', weight: 50, grade: '', isFinal: true },
+                    { id: 'mat_2', name: 'Control', weight: 40, grade: '', isFinal: false },
+                    { id: 'mat_3', name: 'Comportamiento', weight: 10, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'his',
+                name: 'Historia',
+                minExam: '',
+                parts: [
+                    { id: 'his_1', name: 'Examen final', weight: 50, grade: '', isFinal: true },
+                    { id: 'his_2', name: 'Trabajo', weight: 30, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'ing',
+                name: 'Inglés',
+                minExam: '',
+                parts: [
+                    { id: 'ing_1', name: 'Examen final', weight: 50, grade: '', isFinal: true },
+                    { id: 'ing_2', name: 'Control', weight: 20, grade: '', isFinal: false },
+                    { id: 'ing_3', name: 'Clase', weight: 10, grade: '', isFinal: false },
+                    { id: 'ing_4', name: 'Speaking', weight: 10, grade: '', isFinal: false },
+                    { id: 'ing_5', name: 'Listening', weight: 10, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'len',
+                name: 'Lengua',
+                minExam: '',
+                parts: [
+                    { id: 'len_1', name: 'Examen final', weight: 50, grade: '', isFinal: true },
+                    { id: 'len_2', name: 'Control', weight: 40, grade: '', isFinal: false },
+                    { id: 'len_3', name: 'Cuaderno', weight: 10, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'fyq',
+                name: 'Física y Química',
+                minExam: '',
+                parts: [
+                    { id: 'fyq_1', name: 'Examen final', weight: 40, grade: '', isFinal: true },
+                    { id: 'fyq_2', name: 'Control', weight: 20, grade: '', isFinal: false },
+                    { id: 'fyq_3', name: 'Proyecto', weight: 20, grade: '', isFinal: false },
+                    { id: 'fyq_4', name: 'Clase', weight: 20, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'rel',
+                name: 'Religión',
+                minExam: '',
+                parts: [
+                    { id: 'rel_1', name: 'Control', weight: 30, grade: '', isFinal: false },
+                    { id: 'rel_2', name: 'Cuaderno', weight: 20, grade: '', isFinal: false },
+                    { id: 'rel_3', name: 'Trabajos', weight: 20, grade: '', isFinal: false },
+                    { id: 'rel_4', name: 'Actitud', weight: 20, grade: '', isFinal: false },
+                    { id: 'rel_5', name: 'Ficha', weight: 10, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'bio',
+                name: 'Biología',
+                minExam: '',
+                parts: [
+                    { id: 'bio_1', name: 'Examen final', weight: 40, grade: '', isFinal: true },
+                    { id: 'bio_2', name: 'Control', weight: 30, grade: '', isFinal: false },
+                    { id: 'bio_3', name: 'Cuaderno y trabajos', weight: 20, grade: '', isFinal: false },
+                    { id: 'bio_4', name: 'Clase', weight: 10, grade: '', isFinal: false }
+                ]
+            },
+            {
+                id: 'tec',
+                name: 'Tecnología',
+                minExam: '',
+                parts: [
+                    { id: 'tec_1', name: 'Práctica', weight: 40, grade: '', isFinal: false },
+                    { id: 'tec_2', name: 'Informática', weight: 40, grade: '', isFinal: false },
+                    { id: 'tec_3', name: 'Clase', weight: 20, grade: '', isFinal: false }
+                ]
+            }
+        ];
+
+        let subjects = [];
+        let deadlines = [];
+        let currentTab = 'grades';
+        let confirmCallback = null;
+
+        // Cargar datos guardados
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        subjects = parsed;
+                    } else {
+                        subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                    }
+                } else {
+                    subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                }
+            } catch (e) {
+                console.error('Error cargando datos:', e);
+                subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+            }
+
+            try {
+                const rawDeadlines = localStorage.getItem(DEADLINES_STORAGE_KEY);
+                if (rawDeadlines) {
+                    const parsedDeadlines = JSON.parse(rawDeadlines);
+                    if (Array.isArray(parsedDeadlines)) {
+                        deadlines = parsedDeadlines;
+                    }
+                }
+            } catch (e) {
+                console.error('Error cargando entregas:', e);
+                deadlines = [];
+            }
+        }
+
+        // Guardar asignaturas y notas en localStorage
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects));
+            } catch (e) {
+                console.error('Error guardando datos:', e);
+            }
+        }
+
+        // Guardar entregas en localStorage
+        function saveDeadlines() {
+            try {
+                localStorage.setItem(DEADLINES_STORAGE_KEY, JSON.stringify(deadlines));
+            } catch (e) {
+                console.error('Error guardando entregas:', e);
+            }
+        }
+
+        // Cambiar de pestaña
+        function switchTab(tab) {
+            currentTab = tab;
+            const viewGrades = document.getElementById('view-grades');
+            const viewDeadlines = document.getElementById('view-deadlines');
+            const btnGrades = document.getElementById('tab-btn-grades');
+            const btnDeadlines = document.getElementById('tab-btn-deadlines');
+
+            if (tab === 'grades') {
+                viewGrades.classList.remove('hidden');
+                viewDeadlines.classList.add('hidden');
+                btnGrades.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm';
+                btnDeadlines.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200/70';
+            } else {
+                viewGrades.classList.add('hidden');
+                viewDeadlines.classList.remove('hidden');
+                btnDeadlines.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-sm';
+                btnGrades.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200/70';
+                renderDeadlines();
+            }
+        }
+
+        // Acción del botón Añadir superior según la pestaña activa
+        function handleHeaderAdd() {
+            if (currentTab === 'grades') {
+                openSubjectModal();
+            } else {
+                openDeadlineModal();
+            }
+        }
+
+        // Mostrar toast breve
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+            }, 2200);
+        }
+
+        // Redondear hacia arriba a un decimal
+        function ceilOneDecimal(num) {
+            return Math.ceil((num - 1e-9) * 10) / 10;
+        }
+
+        // Calcular métricas de una asignatura
+        function calculateSubject(sub) {
+            let totalWeight = 0;
+            let enteredWeight = 0;
+            let weightedSumEntered = 0;
+            let finalPart = null;
+
+            sub.parts.forEach(p => {
+                const w = Number(p.weight) || 0;
+                totalWeight += w;
+                if (p.isFinal) finalPart = p;
+
+                if (p.grade !== '' && p.grade !== null && !isNaN(Number(p.grade))) {
+                    const g = Number(p.grade);
+                    enteredWeight += w;
+                    weightedSumEntered += g * w;
+                }
+            });
+
+            // Media actual con las notas introducidas
+            const currentAvg = enteredWeight > 0 ? (weightedSumEntered / enteredWeight) : null;
+
+            // Nota mínima del examen final si existe
+            const hasMinExam = sub.minExam !== '' && sub.minExam !== null && !isNaN(Number(sub.minExam));
+            const minExamVal = hasMinExam ? Number(sub.minExam) : 0;
+
+            // Comprobar si suspende por no llegar a la nota mínima del examen final
+            let failedMinExam = false;
+            if (hasMinExam && finalPart && finalPart.grade !== '' && finalPart.grade !== null && !isNaN(Number(finalPart.grade))) {
+                if (Number(finalPart.grade) < minExamVal) {
+                    failedMinExam = true;
+                }
+            }
+
+            const isPassing = currentAvg !== null && currentAvg >= 5 && !failedMinExam;
+
+            // Calcular nota necesaria en el examen final (para target 5, target 7 y nota deseada)
+            let neededFor5 = null;
+            let neededFor7 = null;
+            let neededForCustom = null;
+            const hasCustomTarget = sub.targetGrade !== undefined && sub.targetGrade !== '' && sub.targetGrade !== null && !isNaN(Number(sub.targetGrade));
+            const customTargetVal = hasCustomTarget ? Number(sub.targetGrade) : null;
+
+            if (finalPart && Number(finalPart.weight) > 0 && totalWeight > 0) {
+                const finalW = Number(finalPart.weight);
+                // Suma ponderada del resto de partes que SÍ tienen nota (excluyendo el examen final)
+                let otherWeightedSum = 0;
+                sub.parts.forEach(p => {
+                    if (p.id !== finalPart.id && p.grade !== '' && !isNaN(Number(p.grade))) {
+                        otherWeightedSum += Number(p.grade) * (Number(p.weight) || 0);
+                    }
+                });
+
+                const calcTarget = (target) => {
+                    const rawNeeded = ((target * totalWeight) - otherWeightedSum) / finalW;
+                    let ceiled = ceilOneDecimal(rawNeeded);
+                    if (hasMinExam && ceiled < minExamVal) {
+                        ceiled = minExamVal;
+                    }
+                    if (ceiled < 0) ceiled = 0;
+                    return ceiled;
+                };
+
+                neededFor5 = calcTarget(5);
+                neededFor7 = calcTarget(7);
+                if (hasCustomTarget) {
+                    neededForCustom = calcTarget(customTargetVal);
+                }
+            }
+
+            return {
+                totalWeight,
+                enteredWeight,
+                currentAvg,
+                isPassing,
+                failedMinExam,
+                hasMinExam,
+                minExamVal,
+                finalPart,
+                neededFor5,
+                neededFor7,
+                hasCustomTarget,
+                customTargetVal,
+                neededForCustom
+            };
+        }
+
+        // Formatear mensaje de nota necesaria
+        function formatNeededBadge(val, targetLabel) {
+            if (val === null) return '';
+            if (val > 10) {
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-rose-100/80 border border-rose-200 rounded-xl px-3 py-2 text-xs">
+                        <span class="font-medium text-rose-800">Para ${targetLabel}:</span>
+                        <span class="font-bold text-rose-700 text-right">No llegas ni con un 10</span>
+                    </div>
+                `;
+            }
+            const colorClass = val <= 5 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+                               val <= 7.5 ? 'bg-amber-50 border-amber-200 text-amber-800' :
+                               'bg-orange-50 border-orange-200 text-orange-800';
+            return `
+                <div class="flex items-center justify-between gap-2 border ${colorClass} rounded-xl px-3 py-2 text-xs">
+                    <span class="font-medium">Para ${targetLabel}:</span>
+                    <span class="font-extrabold text-sm">${val.toFixed(1)}</span>
+                </div>
+            `;
+        }
+
+        // Renderizar resumen superior
+        function renderSummary() {
+            let sumAvg = 0;
+            let countWithGrades = 0;
+            let passedCount = 0;
+            let failedCount = 0;
+
+            subjects.forEach(sub => {
+                const stats = calculateSubject(sub);
+                if (stats.currentAvg !== null) {
+                    sumAvg += stats.currentAvg;
+                    countWithGrades++;
+                    if (stats.isPassing) passedCount++;
+                    else failedCount++;
+                }
+            });
+
+            document.getElementById('global-avg').textContent = countWithGrades > 0 ? (sumAvg / countWithGrades).toFixed(2) : '-';
+            document.getElementById('global-passed').textContent = passedCount;
+            document.getElementById('global-failed').textContent = failedCount;
+        }
+
+        // Renderizar todas las tarjetas de asignaturas
+        function renderSubjects() {
+            const container = document.getElementById('subjects-container');
+            container.className = 'space-y-4';
+
+            if (subjects.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+                        <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                            <i data-lucide="book-open" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-semibold text-slate-700">No tienes asignaturas todavía</p>
+                        <button onclick="openSubjectModal()" class="inline-flex items-center gap-1.5 bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-indigo-700">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Añadir la primera
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                renderSummary();
+                return;
+            }
+
+            // Vista en LISTA (detallada)
+            container.innerHTML = subjects.map(sub => {
+                const stats = calculateSubject(sub);
+                
+                // Colores dinámicos según si aprueba, suspende o aún no tiene notas
+                let cardBorder = 'border-slate-200';
+                let avgBg = 'bg-slate-100 text-slate-600';
+                let avgLabel = 'Sin notas';
+
+                if (stats.currentAvg !== null) {
+                    if (stats.isPassing) {
+                        cardBorder = 'border-emerald-300 ring-1 ring-emerald-100';
+                        avgBg = 'bg-emerald-600 text-white';
+                        avgLabel = 'Aprobando';
+                    } else {
+                        cardBorder = 'border-rose-300 ring-1 ring-rose-100';
+                        avgBg = 'bg-rose-600 text-white';
+                        avgLabel = stats.failedMinExam ? 'No llega al mín.' : 'Suspenso';
+                    }
+                }
+
+                const weightWarning = stats.totalWeight !== 100
+                    ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                        <i data-lucide="alert-circle" class="w-3 h-3"></i> Suma: ${stats.totalWeight}%
+                       </span>`
+                    : '';
+
+                const partsHtml = sub.parts.map(p => `
+                    <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 last:border-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            ${p.isFinal ? '<span class="shrink-0 text-[10px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md">Final</span>' : ''}
+                            <span class="text-sm font-medium text-slate-700 truncate">${p.name}</span>
+                            <span class="text-xs font-semibold text-slate-400 shrink-0">${p.weight}%</span>
+                        </div>
+                        <input 
+                            type="number" 
+                            step="0.01" 
+                            min="0" 
+                            max="10" 
+                            placeholder="-"
+                            value="${p.grade}"
+                            oninput="updateGrade('${sub.id}', '${p.id}', this.value)"
+                            class="w-16 sm:w-20 text-center font-bold text-sm px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all ${p.grade !== '' && Number(p.grade) >= 5 ? 'text-emerald-700' : (p.grade !== '' ? 'text-rose-600' : 'text-slate-800')}"
+                        >
+                    </div>
+                `).join('');
+
+                const neededSection = stats.finalPart ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                        ${formatNeededBadge(stats.neededFor5, 'aprobar (5)')}
+                        ${formatNeededBadge(stats.neededFor7, 'sacar un 7')}
+                        ${stats.hasCustomTarget ? formatNeededBadge(stats.neededForCustom, `sacar un ${stats.customTargetVal}`) : ''}
+                    </div>
+                ` : `
+                    <p class="text-[11px] text-slate-400 italic pt-1">Esta asignatura no tiene una parte marcada como examen final.</p>
+                `;
+
+                return `
+                    <article id="card-${sub.id}" class="bg-white rounded-3xl border ${cardBorder} shadow-sm overflow-hidden transition-all">
+                        <!-- Cabecera de tarjeta -->
+                        <div class="p-4 sm:p-5 flex items-start justify-between gap-3 border-b border-slate-100">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex items-center flex-wrap gap-2">
+                                    <h3 class="text-base sm:text-lg font-bold text-slate-900 truncate">${sub.name}</h3>
+                                    ${weightWarning}
+                                </div>
+                                <div class="flex items-center flex-wrap gap-x-3 gap-y-1.5 text-xs text-slate-500">
+                                    <label class="inline-flex items-center gap-1.5">
+                                        <span>Mín. examen:</span>
+                                        <input 
+                                            type="number" 
+                                            step="0.1" 
+                                            min="0" 
+                                            max="10" 
+                                            placeholder="Ninguno"
+                                            value="${sub.minExam}"
+                                            oninput="updateMinExam('${sub.id}', this.value)"
+                                            class="w-14 text-center font-semibold text-xs px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none"
+                                        >
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5">
+                                        <span>Nota deseada:</span>
+                                        <input 
+                                            type="number" 
+                                            step="0.1" 
+                                            min="0" 
+                                            max="10" 
+                                            placeholder="Ej. 8.5"
+                                            value="${sub.targetGrade !== undefined ? sub.targetGrade : ''}"
+                                            oninput="updateTargetGrade('${sub.id}', this.value)"
+                                            class="w-14 text-center font-semibold text-xs px-1.5 py-0.5 rounded-lg border border-indigo-200 bg-indigo-50/60 text-indigo-800 focus:bg-white focus:border-indigo-500 outline-none"
+                                        >
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2.5 shrink-0">
+                                <div class="${avgBg} px-3 py-1.5 rounded-2xl text-center min-w-[72px] shadow-sm">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide opacity-90 leading-none mb-0.5">${avgLabel}</p>
+                                    <p class="text-lg font-extrabold leading-none">${stats.currentAvg !== null ? stats.currentAvg.toFixed(2) : '-'}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Partes y notas -->
+                        <div class="px-4 sm:px-5 py-2">
+                            ${partsHtml}
+                        </div>
+
+                        <!-- Resultados necesarios y acciones -->
+                        <div class="px-4 sm:px-5 pb-4 pt-1 bg-slate-50/50 border-t border-slate-100 space-y-3">
+                            ${neededSection}
+                            <div class="flex items-center justify-end gap-2 pt-1">
+                                <button onclick="openSubjectModal('${sub.id}')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-indigo-600 px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                                </button>
+                                <button onclick="confirmDeleteSubject('${sub.id}')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Quitar
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            renderSummary();
+        }
+
+        // Actualizar nota en tiempo real sin perder el foco del input
+        function updateGrade(subId, partId, value) {
+            const sub = subjects.find(s => s.id === subId);
+            if (!sub) return;
+            const part = sub.parts.find(p => p.id === partId);
+            if (!part) return;
+
+            if (value === '') {
+                part.grade = '';
+            } else {
+                let num = parseFloat(value);
+                if (isNaN(num)) num = '';
+                else if (num > 10) num = 10;
+                else if (num < 0) num = 0;
+                part.grade = num;
+            }
+            saveData();
+            updateCardUIOnly(subId);
+        }
+
+        // Actualizar nota mínima del examen final
+        function updateMinExam(subId, value) {
+            const sub = subjects.find(s => s.id === subId);
+            if (!sub) return;
+
+            if (value === '') {
+                sub.minExam = '';
+            } else {
+                let num = parseFloat(value);
+                if (isNaN(num)) num = '';
+                else if (num > 10) num = 10;
+                else if (num < 0) num = 0;
+                sub.minExam = num;
+            }
+            saveData();
+            updateCardUIOnly(subId);
+        }
+
+        // Actualizar nota deseada del usuario
+        function updateTargetGrade(subId, value) {
+            const sub = subjects.find(s => s.id === subId);
+            if (!sub) return;
+
+            if (value === '') {
+                sub.targetGrade = '';
+            } else {
+                let num = parseFloat(value);
+                if (isNaN(num)) num = '';
+                else if (num > 10) num = 10;
+                else if (num < 0) num = 0;
+                sub.targetGrade = num;
+            }
+            saveData();
+            updateCardUIOnly(subId);
+        }
+
+        // Actualizar solo la interfaz de una tarjeta para no perder el foco
+        function updateCardUIOnly(subId) {
+            const sub = subjects.find(s => s.id === subId);
+            const card = document.getElementById(`card-${subId}`);
+            if (!sub || !card) return;
+
+            const stats = calculateSubject(sub);
+
+            // Actualizar borde de la tarjeta
+            card.classList.remove('border-slate-200', 'border-emerald-300', 'ring-1', 'ring-emerald-100', 'border-rose-300', 'ring-rose-100');
+            if (stats.currentAvg !== null) {
+                if (stats.isPassing) {
+                    card.classList.add('border-emerald-300', 'ring-1', 'ring-emerald-100');
+                } else {
+                    card.classList.add('border-rose-300', 'ring-1', 'ring-rose-100');
+                }
+            } else {
+                card.classList.add('border-slate-200');
+            }
+
+            // Actualizar badge de media
+            const badge = card.querySelector('.min-w-\\[72px\\]');
+            if (badge) {
+                badge.className = `px-3 py-1.5 rounded-2xl text-center min-w-[72px] shadow-sm ${
+                    stats.currentAvg === null ? 'bg-slate-100 text-slate-600' :
+                    stats.isPassing ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                }`;
+                const pTags = badge.querySelectorAll('p');
+                if (pTags[0]) pTags[0].textContent = stats.currentAvg === null ? 'Sin notas' : (stats.isPassing ? 'Aprobando' : (stats.failedMinExam ? 'No llega al mín.' : 'Suspenso'));
+                if (pTags[1]) pTags[1].textContent = stats.currentAvg !== null ? stats.currentAvg.toFixed(2) : '-';
+            }
+
+            // Actualizar sección de notas necesarias
+            const neededGrid = card.querySelector('.grid.grid-cols-1');
+            if (neededGrid && stats.finalPart) {
+                neededGrid.innerHTML = `
+                    ${formatNeededBadge(stats.neededFor5, 'aprobar (5)')}
+                    ${formatNeededBadge(stats.neededFor7, 'sacar un 7')}
+                    ${stats.hasCustomTarget ? formatNeededBadge(stats.neededForCustom, `sacar un ${stats.customTargetVal}`) : ''}
+                `;
+            }
+
+            renderSummary();
+        }
+
+        // --- MODAL AÑADIR / EDITAR ---
+        function openSubjectModal(subId = null) {
+            const modal = document.getElementById('subject-modal');
+            const title = document.getElementById('modal-title');
+            const idInput = document.getElementById('edit-subject-id');
+            const nameInput = document.getElementById('subject-name-input');
+            const minInput = document.getElementById('subject-min-exam-input');
+            const partsList = document.getElementById('modal-parts-list');
+
+            partsList.innerHTML = '';
+
+            if (subId) {
+                const sub = subjects.find(s => s.id === subId);
+                if (!sub) return;
+                title.textContent = 'Editar Asignatura';
+                idInput.value = sub.id;
+                nameInput.value = sub.name;
+                minInput.value = sub.minExam;
+                sub.parts.forEach(p => addModalPartRow(p.name, p.weight, p.isFinal, p.id, p.grade));
+            } else {
+                title.textContent = 'Nueva Asignatura';
+                idInput.value = '';
+                nameInput.value = '';
+                minInput.value = '';
+                addModalPartRow('Examen final', 50, true);
+                addModalPartRow('Trabajos / Clase', 50, false);
+            }
+
+            updateModalWeightTotal();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSubjectModal() {
+            const modal = document.getElementById('subject-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addModalPartRow(name = '', weight = '', isFinal = false, existingId = '', existingGrade = '') {
+            const list = document.getElementById('modal-parts-list');
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2 part-row';
+            row.dataset.partId = existingId || ('p_' + Math.random().toString(36).slice(2, 9));
+            row.dataset.grade = existingGrade;
+
+            row.innerHTML = `
+                <button type="button" onclick="toggleFinalStar(this)" title="Marcar como Examen Final" class="p-2 rounded-xl border ${isFinal ? 'bg-indigo-100 border-indigo-300 text-indigo-700' : 'bg-slate-50 border-slate-200 text-slate-400'} shrink-0 final-btn">
+                    <i data-lucide="star" class="w-4 h-4 ${isFinal ? 'fill-indigo-600' : ''}"></i>
+                </button>
+                <input type="text" placeholder="Nombre (ej. Control)" value="${name}" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:border-indigo-500 part-name">
+                <div class="relative w-20 shrink-0">
+                    <input type="number" min="0" max="100" placeholder="%" value="${weight}" oninput="updateModalWeightTotal()" class="w-full pr-6 pl-2.5 py-2 rounded-xl border border-slate-300 text-sm text-right font-semibold outline-none focus:border-indigo-500 part-weight">
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
+                </div>
+                <button type="button" onclick="this.closest('.part-row').remove(); updateModalWeightTotal();" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            `;
+            list.appendChild(row);
+            lucide.createIcons();
+        }
+
+        function toggleFinalStar(btn) {
+            const isCurrentlyFinal = btn.classList.contains('bg-indigo-100');
+            // Solo permitimos un examen final a la vez
+            document.querySelectorAll('#modal-parts-list .final-btn').forEach(b => {
+                b.classList.remove('bg-indigo-100', 'border-indigo-300', 'text-indigo-700');
+                b.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-400');
+                const svg = b.querySelector('svg');
+                if (svg) svg.classList.remove('fill-indigo-600');
+            });
+
+            if (!isCurrentlyFinal) {
+                btn.classList.remove('bg-slate-50', 'border-slate-200', 'text-slate-400');
+                btn.classList.add('bg-indigo-100', 'border-indigo-300', 'text-indigo-700');
+                const svg = btn.querySelector('svg');
+                if (svg) svg.classList.add('fill-indigo-600');
+            }
+        }
+
+        function updateModalWeightTotal() {
+            let total = 0;
+            document.querySelectorAll('#modal-parts-list .part-weight').forEach(input => {
+                total += Number(input.value) || 0;
+            });
+            const badge = document.getElementById('modal-weight-total');
+            badge.textContent = `Total: ${total}%`;
+            badge.className = `text-xs font-bold px-2 py-0.5 rounded-full ${total === 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`;
+        }
+
+        function saveSubjectFromModal() {
+            const idInput = document.getElementById('edit-subject-id').value;
+            const name = document.getElementById('subject-name-input').value.trim();
+            const minExamRaw = document.getElementById('subject-min-exam-input').value;
+
+            if (!name) {
+                showToast('Escribe el nombre de la asignatura');
+                return;
+            }
+
+            const partRows = document.querySelectorAll('#modal-parts-list .part-row');
+            const newParts = [];
+            partRows.forEach(row => {
+                const pName = row.querySelector('.part-name').value.trim();
+                const pWeight = Number(row.querySelector('.part-weight').value) || 0;
+                const isFinal = row.querySelector('.final-btn').classList.contains('bg-indigo-100');
+                if (pName && pWeight > 0) {
+                    newParts.push({
+                        id: row.dataset.partId,
+                        name: pName,
+                        weight: pWeight,
+                        grade: row.dataset.grade === '' ? '' : Number(row.dataset.grade),
+                        isFinal
+                    });
+                }
+            });
+
+            if (newParts.length === 0) {
+                showToast('Añade al menos una parte válida');
+                return;
+            }
+
+            const minExam = minExamRaw === '' ? '' : Math.max(0, Math.min(10, Number(minExamRaw)));
+
+            if (idInput) {
+                const idx = subjects.findIndex(s => s.id === idInput);
+                if (idx !== -1) {
+                    subjects[idx] = { id: idInput, name, minExam, parts: newParts };
+                }
+                showToast('Asignatura actualizada');
+            } else {
+                subjects.push({
+                    id: 'sub_' + Date.now(),
+                    name,
+                    minExam,
+                    parts: newParts
+                });
+                showToast('Asignatura añadida');
+            }
+
+            saveData();
+            closeSubjectModal();
+            renderSubjects();
+        }
+
+        // --- MODAL DE CONFIRMACIÓN ---
+        function openConfirmModal(title, desc, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-action-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        function confirmDeleteSubject(subId) {
+            const sub = subjects.find(s => s.id === subId);
+            if (!sub) return;
+            openConfirmModal(
+                `¿Quitar ${sub.name}?`,
+                'Se eliminará esta asignatura y las notas que hayas introducido en ella.',
+                () => {
+                    subjects = subjects.filter(s => s.id !== subId);
+                    saveData();
+                    renderSubjects();
+                    showToast('Asignatura eliminada');
+                }
+            );
+        }
+
+        function openResetModal() {
+            openConfirmModal(
+                '¿Restaurar todo?',
+                'Volverán las 8 asignaturas iniciales con los porcentajes por defecto y se borrarán las notas guardadas.',
+                () => {
+                    subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                    saveData();
+                    renderSubjects();
+                    showToast('Datos restaurados');
+                }
+            );
+        }
+
+        // --- ENTREGAS: CÁLCULOS, RENDER Y MODAL ---
+        function getDaysDiffFromToday(dateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return 0;
+            const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            target.setHours(0, 0, 0, 0);
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function formatSpanishDate(dateStr) {
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            return date.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function renderDeadlines() {
+            const container = document.getElementById('deadlines-container');
+            const badge = document.getElementById('deadlines-urgent-badge');
+
+            // Separar futuras (incluyendo hoy) y pasadas, y ordenar
+            const upcoming = [];
+            const past = [];
+            let urgentCount = 0;
+
+            deadlines.forEach(d => {
+                const days = getDaysDiffFromToday(d.date);
+                const item = { ...d, days };
+                if (days < 0) {
+                    past.push(item);
+                } else {
+                    upcoming.push(item);
+                    if (days < 3) urgentCount++;
+                }
+            });
+
+            // Ordenar próximas de más cercana a más lejana
+            upcoming.sort((a, b) => a.days - b.days);
+            // Ordenar pasadas (más recientes primero al final)
+            past.sort((a, b) => b.days - a.days);
+
+            const sorted = [...upcoming, ...past];
+
+            // Actualizar contador rojo en la pestaña
+            if (urgentCount > 0) {
+                badge.textContent = urgentCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (sorted.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+                        <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                            <i data-lucide="calendar-check" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-semibold text-slate-700">No tienes entregas apuntadas</p>
+                        <button onclick="openDeadlineModal()" class="inline-flex items-center gap-1.5 bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-indigo-700">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Añadir la primera
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = sorted.map(d => {
+                const isPast = d.days < 0;
+                const isUrgent = !isPast && d.days < 3;
+
+                let cardClass = 'bg-white border-slate-200';
+                let badgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                let titleClass = 'text-slate-900';
+                let subClass = 'text-slate-500';
+                let daysText = `Faltan ${d.days} días`;
+
+                if (d.days === 0) daysText = '¡Vence hoy!';
+                else if (d.days === 1) daysText = 'Vence mañana';
+                else if (d.days === 2) daysText = 'Faltan 2 días';
+
+                if (isPast) {
+                    cardClass = 'bg-slate-100 border-slate-200 opacity-75';
+                    badgeClass = 'bg-slate-200 text-slate-600 border-slate-300';
+                    titleClass = 'text-slate-500 line-through';
+                    subClass = 'text-slate-400';
+                    const absDays = Math.abs(d.days);
+                    daysText = absDays === 1 ? 'Pasó ayer' : `Pasó hace ${absDays} días`;
+                } else if (isUrgent) {
+                    cardClass = 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-100';
+                    badgeClass = 'bg-rose-600 text-white border-rose-600';
+                    titleClass = 'text-rose-950';
+                    subClass = 'text-rose-700';
+                }
+
+                return `
+                    <article class="rounded-2xl border ${cardClass} p-4 shadow-sm flex items-start justify-between gap-3 transition-all">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center flex-wrap gap-2">
+                                <h3 class="text-sm sm:text-base font-bold ${titleClass} truncate">${d.name}</h3>
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/80 border border-slate-200 text-slate-600">${d.subject}</span>
+                            </div>
+                            <p class="text-xs font-medium ${subClass} flex items-center gap-1.5">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                <span>${formatSpanishDate(d.date)}</span>
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col items-end gap-2 shrink-0">
+                            <span class="text-[11px] font-bold px-2.5 py-1 rounded-xl border ${badgeClass}">${daysText}</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="openDeadlineModal('${d.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Editar">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="confirmDeleteDeadline('${d.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Quitar">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openDeadlineModal(id = null) {
+            const modal = document.getElementById('deadline-modal');
+            const title = document.getElementById('deadline-modal-title');
+            const idInput = document.getElementById('edit-deadline-id');
+            const nameInput = document.getElementById('deadline-name-input');
+            const subjectSelect = document.getElementById('deadline-subject-input');
+            const dateInput = document.getElementById('deadline-date-input');
+
+            // Rellenar desplegable con las asignaturas actuales
+            const subjectNames = subjects.map(s => s.name);
+            subjectSelect.innerHTML = subjectNames.length > 0
+                ? subjectNames.map(n => `<option value="${n}">${n}</option>`).join('')
+                : `<option value="General">General</option>`;
+
+            if (id) {
+                const item = deadlines.find(d => d.id === id);
+                if (!item) return;
+                title.textContent = 'Editar Entrega';
+                idInput.value = item.id;
+                nameInput.value = item.name;
+                if (!subjectNames.includes(item.subject)) {
+                    subjectSelect.innerHTML += `<option value="${item.subject}">${item.subject}</option>`;
+                }
+                subjectSelect.value = item.subject;
+                dateInput.value = item.date;
+            } else {
+                title.textContent = 'Nueva Entrega';
+                idInput.value = '';
+                nameInput.value = '';
+                dateInput.value = new Date().toISOString().split('T')[0];
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeadlineModal() {
+            const modal = document.getElementById('deadline-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveDeadlineFromModal() {
+            const id = document.getElementById('edit-deadline-id').value;
+            const name = document.getElementById('deadline-name-input').value.trim();
+            const subject = document.getElementById('deadline-subject-input').value;
+            const date = document.getElementById('deadline-date-input').value;
+
+            if (!name) {
+                showToast('Escribe el nombre de la entrega');
+                return;
+            }
+            if (!date) {
+                showToast('Elige una fecha');
+                return;
+            }
+
+            if (id) {
+                const idx = deadlines.findIndex(d => d.id === id);
+                if (idx !== -1) {
+                    deadlines[idx] = { id, name, subject, date };
+                }
+                showToast('Entrega actualizada');
+            } else {
+                deadlines.push({
+                    id: 'dl_' + Date.now(),
+                    name,
+                    subject,
+                    date
+                });
+                showToast('Entrega añadida');
+            }
+
+            saveDeadlines();
+            closeDeadlineModal();
+            renderDeadlines();
+        }
+
+        function confirmDeleteDeadline(id) {
+            const item = deadlines.find(d => d.id === id);
+            if (!item) return;
+            openConfirmModal(
+                `¿Quitar "${item.name}"?`,
+                'Se eliminará esta entrega de tu lista.',
+                () => {
+                    deadlines = deadlines.filter(d => d.id !== id);
+                    saveDeadlines();
+                    renderDeadlines();
+                    showToast('Entrega eliminada');
+                }
+            );
+        }
+
+        // Iniciar app
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderSubjects();
+            renderDeadlines();
+        });
+    </script>
+</body>
+</html>
